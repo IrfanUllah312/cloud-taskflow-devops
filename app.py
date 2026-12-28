@@ -109,6 +109,7 @@ def create_app(test_config=None):
         counts = dict(db().execute('SELECT status, count(*) FROM tasks GROUP BY status').fetchall())
         recent = db().execute('SELECT t.*, p.name AS project FROM tasks t JOIN projects p ON p.id=t.project_id ORDER BY t.id DESC LIMIT 6').fetchall()
         return render_template('dashboard.html', counts=counts, total=sum(counts.values()),
+                               completion=round(100 * counts.get('Done', 0) / sum(counts.values())) if sum(counts.values()) else 0,
                                projects=db().execute('SELECT count(*) FROM projects').fetchone()[0], recent=recent)
 
     @app.route('/projects', methods=['GET', 'POST'])

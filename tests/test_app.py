@@ -102,6 +102,11 @@ class TaskFlowTests(unittest.TestCase):
         with closing(sqlite3.connect(self.path)) as con:
             self.assertEqual(con.execute('SELECT count(*) FROM tasks WHERE status=?',('In progress',)).fetchone()[0],1)
 
+    def test_completion_summary(self):
+        self.seed()
+        self.post('/tasks/1/status', {'status':'Done'})
+        self.assertIn(b'100% of tasks completed', self.client.get('/').data)
+
     def test_html_is_escaped(self):
         self.seed('<script>alert(1)</script>')
         page = self.client.get('/tasks').data
