@@ -1,0 +1,107 @@
+name: Publish Docker image
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: taskflow-registry
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: >-
+      vars.REGISTRY_ENABLED == 'true' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.release.outputs.image }}
+      release: ${{ steps.release.outputs.release }}
+    env:
+      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install and test exact source
+        run: |
+          pip install -r requirements.txt
+          python -m compileall -q app.py wsgi.py scripts tests
+          python -m unittest discover -s tests -v
+      - name: Identify immutable release
+        id: release
+        run: |
+          [[ "$DOCKERHUB_USERNAME" =~ ^[a-z0-9][a-z0-9_-]+$ ]] || exit 1
+          RELEASE="gha-$(git rev-parse HEAD)-${GITHUB_RUN_ID}"
+          IMAGE="$DOCKERHUB_USERNAME/taskflow:$RELEASE"
+          echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "RELEASE=$RELEASE" >> "$GITHUB_ENV"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+      - name: Build Docker image
+        run: docker build -t "$IMAGE" .
+      - name: Verify container before publishing
+        run: |
+          export ADMIN_PASSWORD=$(python -c 'import secrets; print(secrets.token_urlsafe(24))')
+          export SECRET_KEY=$(python -c 'import secrets; print(secrets.token_hex(32))')
+          docker run -d --name taskflow-publish -p 127.0.0.1:8000:8000 -e ADMIN_PASSWORD -e SECRET_KEY -e APP_VERSION="$RELEASE" "$IMAGE"
+          python scripts/verify.py http://127.0.0.1:8000 --version "$RELEASE" --attempts 20 --delay 2
+      - name: Authenticate to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Publish immutable image
+        run: |
+          docker push "$IMAGE"
+          echo "Published $IMAGE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Container logs and cleanup
+        if: always()
+        run: |
+          docker logs taskflow-publish || true
+          docker stop taskflow-publish || true
+          docker rm taskflow-publish || true
+  pull-and-run:
+    needs: publish
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ${{ needs.publish.outputs.image }}
+      RELEASE: ${{ needs.publish.outputs.release }}
+    steps:
+      - name: Pull published image on a fresh runner
+        run: docker pull "$IMAGE"
+      - name: Run the registry image in the second environment
+        run: |
+          export ADMIN_PASSWORD=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')
+          export SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
+          docker run -d --name taskflow-pulled -p 127.0.0.1:8000:8000 -e ADMIN_PASSWORD -e SECRET_KEY -e APP_VERSION="$RELEASE" "$IMAGE"
+          python3 - <<'PY'
+          import json, os, time, urllib.request
+          for attempt in range(20):
+              try:
+                  with urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5) as response:
+                      result = json.load(response)
+                  assert result['status'] == 'ok', result
+                  assert result['version'] == os.environ['RELEASE'], result
+                  print(json.dumps({'fresh_environment_verified': True, **result}))
+                  break
+              except Exception:
+                  if attempt == 19:
+                      raise
+                  time.sleep(2)
+          PY
+      - name: Inspect logs, stop and remove the container
+        if: always()
+        run: |
+          docker logs taskflow-pulled || true
+          docker inspect --format='{{json .State.Health}}' taskflow-pulled || true
+          docker stop taskflow-pulled || true
+          docker rm taskflow-pulled || true
