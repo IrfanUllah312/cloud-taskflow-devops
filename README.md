@@ -2,8 +2,11 @@
 
 Prepared for **Irfan Ullah**. A Python/Flask task management application with projects,
 tasks, an overview dashboard, administrator sign-in, SQLite storage, and a public
-database-aware `/health` endpoint. Jenkins and GitHub Actions independently build
-and publish Docker Hub images and deploy to the **same Linux Azure App Service**.
+database-aware `/health` endpoint. The repository contains independent Jenkins
+and GitHub Actions pipelines designed to publish Docker Hub images and deploy to
+the **same Linux Azure App Service**. GitHub CI and the container smoke test have
+been executed successfully. Live Azure deployment and Jenkins execution remain
+pending account resources; pipeline definitions alone do not establish completion.
 
 Repository: https://github.com/IrfanUllah312/cloud-taskflow-devops
 
@@ -30,7 +33,7 @@ of command transcripts, screenshots, `.env` files in Git, and shell tracing.
 2. **Tasks:** create and delete tasks, set an owner and priority, update status,
    and filter the board by status.
 3. **Overview:** project count, task count, in-progress count, completed count,
-   and a recent task list.
+   and a recent task list, including a completion percentage.
 
 ## Tests and controlled failure
 

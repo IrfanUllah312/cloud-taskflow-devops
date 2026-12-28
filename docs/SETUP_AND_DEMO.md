@@ -280,7 +280,7 @@ not satisfy both mandatory successful automated deployments.
 - Jenkins Pipeline: https://www.jenkins.io/doc/book/pipeline/
 - GitHub Actions: https://docs.github.com/en/actions
 - Azure container configuration: https://learn.microsoft.com/en-us/azure/app-service/configure-custom-container
-- Azure GitHub OIDC: https://learn.microsoft.com/en-us/azure/developer/github/connect-from-azure-openid-connect
+- Azure GitHub OIDC: https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-azure
 - Azure managed identities: https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/overview
 - Azure Monitor: https://learn.microsoft.com/en-us/azure/azure-monitor/overview
 

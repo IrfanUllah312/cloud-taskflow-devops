@@ -15,7 +15,7 @@ az webapp create --name "$AZURE_WEBAPP_NAME" --resource-group "$AZURE_RESOURCE_G
   --plan "${AZURE_WEBAPP_NAME}-plan" --deployment-container-image-name "$DOCKERHUB_USERNAME/taskflow:$INITIAL_TAG" --output none
 az webapp update --name "$AZURE_WEBAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --https-only true --output none
 az webapp config set --name "$AZURE_WEBAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" \
-  --always-on true --health-check-path /health --output none
+  --always-on true --generic-configurations '{"healthCheckPath":"/health"}' --output none
 az webapp config appsettings set --name "$AZURE_WEBAPP_NAME" --resource-group "$AZURE_RESOURCE_GROUP" \
   --settings WEBSITES_PORT=8000 WEBSITES_ENABLE_APP_SERVICE_STORAGE=true \
   DATABASE_PATH=/home/data/taskflow.db COOKIE_SECURE=1 "SECRET_KEY=$SECRET_KEY" \
