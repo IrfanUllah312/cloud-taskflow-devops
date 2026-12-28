@@ -1,0 +1,43 @@
+name: Recover known-good release
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Previously verified immutable image tag (gha-... or jenkins-...)
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: azure-production
+  cancel-in-progress: false
+jobs:
+  recover:
+    if: vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+      RELEASE: ${{ inputs.image_tag }}
+      DEPLOYED_BY: recovery
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate tag
+        shell: bash
+        run: |
+          [[ "$RELEASE" =~ ^(gha|jenkins)-[a-f0-9]{40}-[0-9]+$ ]] || exit 1
+          echo "IMAGE=$DOCKERHUB_USERNAME/taskflow:$RELEASE" >> "$GITHUB_ENV"
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - run: bash scripts/deploy.sh

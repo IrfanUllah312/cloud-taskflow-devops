@@ -1,0 +1,45 @@
+name: CI
+on:
+  push:
+    branches: [main, 'feature/**', 'demo/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      fail_test:
+        description: Intentionally fail one test to demonstrate the quality gate
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Validate Python sources
+        run: python -m compileall -q app.py wsgi.py scripts tests
+      - name: Run tests
+        env:
+          DEMO_FAIL_TEST: ${{ inputs.fail_test == true && '1' || '0' }}
+        run: python -m unittest discover -s tests -v
+      - name: Build image
+        run: docker build -t taskflow:ci .
+      - name: Smoke test container
+        run: |
+          export ADMIN_PASSWORD=$(python -c 'import secrets; print(secrets.token_urlsafe(24))')
+          export SECRET_KEY=$(python -c 'import secrets; print(secrets.token_hex(32))')
+          docker run -d --name taskflow-ci -p 127.0.0.1:8000:8000 -e ADMIN_PASSWORD -e SECRET_KEY -e APP_VERSION=ci taskflow:ci
+          python scripts/verify.py http://127.0.0.1:8000 --version ci --attempts 20 --delay 2
+      - name: Container logs
+        if: always()
+        run: docker logs taskflow-ci || true
+      - name: Remove test container
+        if: always()
+        run: docker rm -f taskflow-ci || true
