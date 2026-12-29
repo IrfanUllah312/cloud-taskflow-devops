@@ -19,5 +19,6 @@ jobs:
           python-version: '3.12'
       - name: Verify public database readiness
         run: |
+          set -euo pipefail
           python scripts/verify.py https://irfan-taskflow-312-a884.azurewebsites.net --attempts 3 --delay 5 | tee availability.txt
           cat availability.txt >> "$GITHUB_STEP_SUMMARY"

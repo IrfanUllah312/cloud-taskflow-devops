@@ -45,6 +45,7 @@ pipeline {
       steps {
         sh '''
           set -eu
+          set +x
           export DOCKER_CONFIG=$(mktemp -d)
           trap 'docker rm -f "taskflow-ci-$BUILD_NUMBER" >/dev/null 2>&1 || true; rm -rf "$DOCKER_CONFIG"' EXIT
           export ADMIN_PASSWORD=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')
