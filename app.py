@@ -148,10 +148,13 @@ def create_app(test_config=None):
             flash('Task created.', 'success')
             return redirect(url_for('tasks'))
         status = request.args.get('status', '')
+        priority = request.args.get('priority', '')
         if status and status not in ('To do', 'In progress', 'Done'):
             abort(400, 'Unknown status.')
-        rows = db().execute('SELECT t.*,p.name AS project FROM tasks t JOIN projects p ON t.project_id=p.id WHERE (?="" OR t.status=?) ORDER BY t.id DESC', (status,status)).fetchall()
-        return render_template('tasks.html', tasks=rows, projects=db().execute('SELECT * FROM projects').fetchall(), selected=status)
+        if priority and priority not in ('Low', 'Medium', 'High'):
+            abort(400, 'Unknown priority.')
+        rows = db().execute('SELECT t.*,p.name AS project FROM tasks t JOIN projects p ON t.project_id=p.id WHERE (?="" OR t.status=?) AND (?="" OR t.priority=?) ORDER BY t.id DESC', (status,status,priority,priority)).fetchall()
+        return render_template('tasks.html', tasks=rows, projects=db().execute('SELECT * FROM projects').fetchall(), selected=status, selected_priority=priority)
 
     @app.post('/tasks/<int:task_id>/status')
     @login_required

@@ -85,6 +85,17 @@ class TaskFlowTests(unittest.TestCase):
         self.assertEqual(self.post('/tasks/1/status',{'status':'Unknown'}).status_code,400)
         self.assertEqual(self.client.get('/tasks?status=Unknown').status_code,400)
 
+    def test_priority_filter_and_combined_status(self):
+        self.seed('High priority release')
+        self.post('/tasks',{'title':'Low priority note','owner':'Irfan Ullah','project_id':'1','priority':'Low'})
+        self.post('/tasks/1/status',{'status':'Done'})
+        page=self.client.get('/tasks?priority=High&status=Done')
+        self.assertEqual(page.status_code,200)
+        self.assertIn(b'High priority release',page.data)
+        self.assertNotIn(b'Low priority note',page.data)
+        self.assertNotIn(b'High priority release',self.client.get('/tasks?priority=High&status=To+do').data)
+        self.assertEqual(self.client.get('/tasks?priority=Unknown').status_code,400)
+
     def test_missing_task_returns_404(self):
         self.login()
         self.assertEqual(self.post('/tasks/999/status',{'status':'Done'}).status_code,404)
