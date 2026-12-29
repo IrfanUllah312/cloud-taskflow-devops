@@ -1,0 +1,23 @@
+name: Availability check
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: taskflow-availability
+  cancel-in-progress: false
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify public database readiness
+        run: |
+          python scripts/verify.py https://irfan-taskflow-312-a884.azurewebsites.net --attempts 3 --delay 5 | tee availability.txt
+          cat availability.txt >> "$GITHUB_STEP_SUMMARY"

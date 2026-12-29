@@ -3,12 +3,20 @@
 Prepared for **Irfan Ullah**. A Python/Flask task management application with projects,
 tasks, an overview dashboard, administrator sign-in, SQLite storage, and a public
 database-aware `/health` endpoint. The repository contains independent Jenkins
-and GitHub Actions pipelines designed to publish Docker Hub images and deploy to
-the **same Linux Azure App Service**. GitHub CI and the container smoke test have
-been executed successfully. Live Azure deployment and Jenkins execution remain
-pending account resources; pipeline definitions alone do not establish completion.
+and GitHub Actions pipelines that publish Docker Hub images and deploy to
+the **same Linux Azure App Service**. Both cloud deployment paths have completed
+successfully. Controlled CI failures, a new priority-filter release, and an actual
+known-image Azure rollback have also been demonstrated.
 
 Repository: https://github.com/IrfanUllah312/cloud-taskflow-devops
+
+Application: https://irfan-taskflow-312-a884.azurewebsites.net
+
+Container registry: https://hub.docker.com/r/irfanullah312/taskflow
+
+The administrator password is stored in Azure application settings. It is not
+included in Git or the submission archive. The Jenkins dashboard is private and
+accessed through an authenticated SSH tunnel to the dedicated project VM.
 
 ## Run locally
 
@@ -31,7 +39,7 @@ of command transcripts, screenshots, `.env` files in Git, and shell tracing.
 
 1. **Projects:** create named projects and descriptions; view their task counts.
 2. **Tasks:** create and delete tasks, set an owner and priority, update status,
-   and filter the board by status.
+   and combine status and priority filters.
 3. **Overview:** project count, task count, in-progress count, completed count,
    and a recent task list, including a completion percentage.
 
@@ -84,6 +92,8 @@ The supplied pipelines generate `gha-<commit>-<run>` and
 | `.github/workflows/ci.yml` | Push/PR tests and container validation; manual intentional-failure input |
 | `.github/workflows/deploy.yml` | Successful main push CI → publish Docker Hub image → Azure OIDC → deploy and verify |
 | `.github/workflows/recover.yml` | Redeploy a previously verified immutable tag |
+| `.github/workflows/publish.yml` | Publish and pull/run the image on a separate fresh runner |
+| `.github/workflows/availability.yml` | Scheduled public readiness checks every 30 minutes |
 | `scripts/deploy.sh` | Shared App Service configuration, restart, exact-release verification |
 | `scripts/verify.py` | Retry `/health`; require database readiness and expected release |
 | `infra/provision.sh` | Reviewed, one-time Azure resource creation |

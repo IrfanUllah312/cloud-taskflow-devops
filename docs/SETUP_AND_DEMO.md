@@ -119,13 +119,15 @@ App Service container registry settings; never place it in the Dockerfile or URL
 
 ### GitHub Actions OIDC
 
-Create an Entra application/service principal with a federated credential:
+Create a user-assigned managed identity with a federated credential. The exact
+subject must match the token GitHub presents; this account uses immutable owner
+and repository IDs in that subject:
 
 ```json
 {
   "name": "taskflow-github-production",
   "issuer": "https://token.actions.githubusercontent.com",
-  "subject": "repo:IrfanUllah312/cloud-taskflow-devops:environment:production",
+  "subject": "repo:IrfanUllah312@154457581/cloud-taskflow-devops@1515411666:environment:production",
   "audiences": ["api://AzureADTokenExchange"]
 }
 ```
@@ -157,7 +159,7 @@ docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword
 ```
 
 Do not include the setup password in screenshots. Access localhost:8080, finish
-setup, and install Pipeline, Git, GitHub Branch Source and Credentials Binding
+setup, and install Pipeline, Git, Credentials Binding, Pipeline Stage View and Timestamper
 plugins. Use a Linux agent labeled `docker-azure` with Git, Python 3.12, venv,
 Docker CLI/engine, and Azure CLI. A Docker socket grants substantial host access;
 do not expose it to untrusted builds or run arbitrary external PRs on this agent.
@@ -169,8 +171,9 @@ expects the Azure VM managed identity.
 
 Add a Jenkins username/password credential ID `dockerhub`: Docker Hub username
 and access token. Add a GitHub checkout credential only if the repository is
-private. Create a Multibranch Pipeline using the repository URL and Jenkinsfile;
-allow the trusted main branch to publish/deploy. Set build parameters for Docker
+private. Create a Pipeline project using Pipeline script from SCM, Git, branch
+`*/main`, the repository URL and `Jenkinsfile`. The supplied branch gate also
+supports a Multibranch Pipeline. Allow trusted main to publish/deploy. Set build parameters for Docker
 Hub namespace, resource group, and web app. Match the GitHub Actions target exactly.
 SCM polling every five minutes is supplied, so a public Jenkins endpoint is not
 required. Alternatively expose Jenkins through authenticated HTTPS and configure
@@ -200,10 +203,11 @@ commit and push, then repair and push again. Do not merge the failing test.
 
 ### C. New release
 
-Use the task status filter as the release feature. Create an issue, implement on
+Use the combined task priority/status filter as the release feature. Create an issue, implement on
 a feature branch, test, submit a PR, obtain real review, merge, and verify the
 filter on Azure after deployment. The source supplied here already contains the
-feature; its presence alone does not establish the required historical demo.
+feature. PR #8 added it after the initial Azure release; the feature was then
+verified live and rolled back to the previous image before Jenkins redeployment.
 
 ### D. Recovery
 
@@ -230,8 +234,10 @@ App Service Log stream and deployment diagnostics. Configure an availability
 check for `https://HOST/health` using an Application Insights availability test
 where supported, or an approved external scheduler running `verify.py`. Set an
 alert for failures and an action group for the responsible operator. The supplied
-verification script is a working basic availability check; provisioning a
-recurring monitor and notification route still requires the actual subscription.
+verification script is a working basic availability check. `availability.yml`
+runs it twice hourly using a GitHub-hosted runner and supports manual checks.
+The manual check and Azure metric queries are retained in the project evidence.
+No separate email/SMS action group or Application Insights resource is claimed.
 
 | Symptom | Check and fix |
 | --- | --- |
