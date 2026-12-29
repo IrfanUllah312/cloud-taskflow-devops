@@ -3,9 +3,9 @@ pipeline {
   options { timestamps(); disableConcurrentBuilds(); timeout(time: 30, unit: 'MINUTES') }
   parameters {
     booleanParam(name: 'DEMO_FAIL_TEST', defaultValue: false, description: 'Controlled failed-test demonstration; no image is published.')
-    string(name: 'DOCKERHUB_NAMESPACE', defaultValue: '', description: 'Docker Hub username')
-    string(name: 'RESOURCE_GROUP', defaultValue: '', description: 'Same Azure resource group as GitHub Actions')
-    string(name: 'WEBAPP_NAME', defaultValue: '', description: 'Same App Service as GitHub Actions')
+    string(name: 'DOCKERHUB_NAMESPACE', defaultValue: 'irfanullah312', description: 'Docker Hub username')
+    string(name: 'RESOURCE_GROUP', defaultValue: 'rg-irfan-taskflow-devops', description: 'Same Azure resource group as GitHub Actions')
+    string(name: 'WEBAPP_NAME', defaultValue: 'irfan-taskflow-312-a884', description: 'Same App Service as GitHub Actions')
   }
   triggers { pollSCM('H/5 * * * *') }
   environment {
@@ -52,11 +52,13 @@ pipeline {
           docker run -d --name "taskflow-ci-$BUILD_NUMBER" -p 127.0.0.1::8000 -e ADMIN_PASSWORD -e SECRET_KEY -e APP_VERSION="$RELEASE" "$IMAGE"
           PORT=$(docker port "taskflow-ci-$BUILD_NUMBER" 8000/tcp | head -1 | cut -d: -f2)
           .venv/bin/python scripts/verify.py "http://127.0.0.1:$PORT" --version "$RELEASE" --attempts 20 --delay 2
+          docker logs "taskflow-ci-$BUILD_NUMBER"
+          docker inspect --format '{{.State.Status}}' "taskflow-ci-$BUILD_NUMBER"
         '''
       }
     }
     stage('Image Publishing') {
-      when { branch 'main' }
+      when { expression { env.BRANCH_NAME == 'main' || env.GIT_BRANCH in ['origin/main', 'main'] } }
       steps {
         withCredentials([usernamePassword(credentialsId: 'dockerhub', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_TOKEN')]) {
           sh '''
@@ -70,14 +72,14 @@ pipeline {
       }
     }
     stage('Deployment') {
-      when { branch 'main' }
+      when { expression { env.BRANCH_NAME == 'main' || env.GIT_BRANCH in ['origin/main', 'main'] } }
       steps {
         // Recommended: Azure VM agent with a managed identity scoped to this web app.
         sh 'az login --identity --output none && PATH="$WORKSPACE/.venv/bin:$PATH" bash scripts/deploy.sh'
       }
     }
     stage('Verification') {
-      when { branch 'main' }
+      when { expression { env.BRANCH_NAME == 'main' || env.GIT_BRANCH in ['origin/main', 'main'] } }
       steps {
         sh '''
           HOST=$(az webapp show -g "$AZURE_RESOURCE_GROUP" -n "$AZURE_WEBAPP_NAME" --query defaultHostName -o tsv)
